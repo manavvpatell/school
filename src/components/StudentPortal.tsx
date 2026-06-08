@@ -3,7 +3,7 @@ import {
   Sparkles, Calculator, Atom, BookOpen, Compass, Terminal, 
   Zap, Wifi, WifiOff, CheckCircle, XCircle, Award, 
   ChevronRight, ChevronLeft, RotateCcw, AlertCircle, RefreshCw,
-  BookOpenCheck, Smile, Star, ArrowRight, Check
+  BookOpenCheck, Smile, Star, ArrowRight, Check, TrendingUp, TreePine
 } from 'lucide-react';
 import { StudentProfile, Lesson, Quiz, SyncLog, SubjectType, Badge } from '../types';
 import { INITIAL_BADGES } from '../data';
@@ -78,8 +78,32 @@ export default function StudentPortal({
   const [mathSubmitted, setMathSubmitted] = useState(false);
   const [mathFeedback, setMathFeedback] = useState<'correct' | 'incorrect' | null>(null);
 
-  // Challenge Subtab switching: brainteasers vs chemistry lab vs space flight
-  const [challengeSubTab, setChallengeSubTab] = useState<'brainteasers' | 'science' | 'orbit'>('brainteasers');
+  // Challenge Subtab switching: brainteasers vs chemistry lab vs space flight vs logic circuits vs ecosystem
+  const [challengeSubTab, setChallengeSubTab] = useState<'brainteasers' | 'science' | 'orbit' | 'logic' | 'ecosystem'>('brainteasers');
+
+  // Logic Circuits Lab State
+  const [logicGate1, setLogicGate1] = useState<'AND' | 'OR' | 'XOR'>('OR');
+  const [logicInvertC, setLogicInvertC] = useState<boolean>(false);
+  const [logicGate2, setLogicGate2] = useState<'AND' | 'OR' | 'XOR'>('OR');
+  const [logicSwitchA, setLogicSwitchA] = useState<boolean>(false);
+  const [logicSwitchB, setLogicSwitchB] = useState<boolean>(false);
+  const [logicSwitchC, setLogicSwitchC] = useState<boolean>(false);
+  const [logicCompleted, setLogicCompleted] = useState<boolean>(false);
+
+  // Ecosystem Balance Sim State
+  const [ecoGrass, setEcoGrass] = useState<number>(120);
+  const [ecoRabbits, setEcoRabbits] = useState<number>(45);
+  const [ecoWolves, setEcoWolves] = useState<number>(10);
+  const [ecoInitialGrass, setEcoInitialGrass] = useState<number>(120);
+  const [ecoInitialRabbits, setEcoInitialRabbits] = useState<number>(45);
+  const [ecoInitialWolves, setEcoInitialWolves] = useState<number>(10);
+  const [ecoGrowRate, setEcoGrowRate] = useState<'low' | 'medium' | 'high'>('medium');
+  const [ecoBirthRate, setEcoBirthRate] = useState<'low' | 'medium' | 'high'>('medium');
+  const [ecoWolfHunt, setEcoWolfHunt] = useState<'low' | 'medium' | 'high'>('medium');
+  const [ecoCurrentYear, setEcoCurrentYear] = useState<number>(0);
+  const [ecoStatus, setEcoStatus] = useState<'idle' | 'running' | 'success' | 'failed'>('idle');
+  const [ecoLogs, setEcoLogs] = useState<string[]>(['Ecosystem parameters ready. Press telemetry launch to begin simulation.']);
+  const [ecoHistoryData, setEcoHistoryData] = useState<Array<{ year: number; grass: number; rabbits: number; wolves: number }>>([]);
 
   // Chemistry titration experiment game
   const [phValue, setPhValue] = useState<number>(3.0);
@@ -174,6 +198,30 @@ export default function StudentPortal({
     setOrbitTrail([]);
     setOrbitTimeInBand(0);
     setOrbitLogs(['System reset. Systems standing by for flight setup.']);
+
+    // Reset Logic Game states
+    setLogicGate1('OR');
+    setLogicInvertC(false);
+    setLogicGate2('OR');
+    setLogicSwitchA(false);
+    setLogicSwitchB(false);
+    setLogicSwitchC(false);
+    setLogicCompleted(false);
+
+    // Reset Ecosystem Game states
+    setEcoGrass(120);
+    setEcoRabbits(45);
+    setEcoWolves(10);
+    setEcoInitialGrass(120);
+    setEcoInitialRabbits(45);
+    setEcoInitialWolves(10);
+    setEcoGrowRate('medium');
+    setEcoBirthRate('medium');
+    setEcoWolfHunt('medium');
+    setEcoCurrentYear(0);
+    setEcoStatus('idle');
+    setEcoLogs(['Ecosystem parameters ready. Press telemetry launch to begin simulation.']);
+    setEcoHistoryData([]);
   }, [activeStudent.id]);
 
   // Newtonian Gravity Orbit Simulation game loop
@@ -255,6 +303,146 @@ export default function StudentPortal({
 
     return () => clearInterval(interval);
   }, [orbitStatus, orbitPlanet]);
+
+  // Ecosystem Simulation Game loop
+  React.useEffect(() => {
+    if (ecoStatus !== 'running') return;
+
+    const interval = setInterval(() => {
+      setEcoCurrentYear(prevYear => {
+        const nextYear = prevYear + 1;
+        
+        let grassVal = 0;
+        let rabbitsVal = 0;
+        let wolvesVal = 0;
+
+        setEcoGrass(prevGrass => {
+          setEcoRabbits(prevRabbits => {
+            setEcoWolves(prevWolves => {
+              // 1. Calculate next grass population
+              const gRate = ecoGrowRate === 'low' ? 10 : ecoGrowRate === 'medium' ? 22 : 36;
+              const rCons = prevRabbits * 0.45;
+              const nextGrass = Math.max(0, parseFloat((prevGrass + gRate - rCons).toFixed(1)));
+
+              // 2. Calculate next rabbit population
+              const bFactor = ecoBirthRate === 'low' ? 0.08 : ecoBirthRate === 'medium' ? 0.22 : 0.38;
+              let rBirth = 0;
+              if (prevGrass > prevRabbits * 0.7) {
+                rBirth = Math.floor(prevRabbits * bFactor);
+              } else {
+                rBirth = -Math.floor(prevRabbits * 0.2);
+              }
+              const huntFactor = ecoWolfHunt === 'low' ? 0.5 : ecoWolfHunt === 'medium' ? 0.9 : 1.5;
+              const rHunt = Math.floor(prevWolves * huntFactor);
+              const nextRabbits = Math.max(0, prevRabbits + rBirth - rHunt);
+
+              // 3. Calculate next wolf population
+              const wFactor = prevRabbits > prevWolves * 2.5 ? 0.15 : -0.25;
+              const nextWolves = Math.max(0, prevWolves + Math.floor(prevWolves * wFactor));
+
+              grassVal = nextGrass;
+              rabbitsVal = nextRabbits;
+              wolvesVal = nextWolves;
+
+              return nextWolves;
+            });
+            return rabbitsVal;
+          });
+          return grassVal;
+        });
+
+        // Use a short delay or state tracking to see if anyone went extinct
+        setTimeout(() => {
+          setEcoHistoryData(prevData => [...prevData, { year: nextYear, grass: grassVal, rabbits: rabbitsVal, wolves: wolvesVal }]);
+          
+          if (grassVal === 0 || rabbitsVal === 0 || wolvesVal === 0) {
+            setEcoStatus('failed');
+            let cause = '';
+            if (grassVal === 0) cause = '🌿 Vegetation depleted entirely! Herbivores starved and the system collapsed.';
+            else if (rabbitsVal === 0) cause = '🐇 Bunny population was wiped out! Wolves starved shortly after.';
+            else if (wolvesVal === 0) cause = '🐺 Predator Wolf population fell to zero! Rabbits overpopulated, stripping all vegetation.';
+            
+            setEcoLogs(prev => [
+              `❌ YEAR ${nextYear}: ECOSYSTEM COLLAPSE!`,
+              `Report: ${cause}`,
+              ...prev
+            ]);
+            clearInterval(interval);
+          } else if (nextYear >= 12) {
+            // Reached stable year!
+            const winGrass = grassVal >= 25 && grassVal <= 260;
+            const winRabbits = rabbitsVal >= 8 && rabbitsVal <= 110;
+            const winWolves = wolvesVal >= 2 && wolvesVal <= 25;
+
+            if (winGrass && winRabbits && winWolves) {
+              setEcoStatus('success');
+              setEcoLogs(prev => [
+                `🏆 YEAR 12 BIOME STABLE SUCCESS!`,
+                `Congratulations! You designed a balanced carbon equilibrium. Final populations: Grass: ${grassVal.toFixed(1)}, Rabbits: ${rabbitsVal}, Wolves: ${wolvesVal}`,
+                ...prev
+              ]);
+            } else {
+              setEcoStatus('failed');
+              setEcoLogs(prev => [
+                `⚠️ YEAR 12 UNSTABLE: Biome reached limit, but parameters fluctuated out of the safe buffer envelopes.`,
+                `Current Populations - Grass: ${grassVal.toFixed(1)} (target: 25-260), Rabbits: ${rabbitsVal} (target: 8-110), Wolves: ${wolvesVal} (target: 2-25)`,
+                ...prev
+              ]);
+            }
+            clearInterval(interval);
+          } else {
+            setEcoLogs(prev => [
+              `🌱 Year ${nextYear} telemetry: Grass ${grassVal.toFixed(1)} | Rabbits ${rabbitsVal} | Wolves ${wolvesVal}`,
+              ...prev
+            ]);
+          }
+        }, 12);
+
+        return nextYear;
+      });
+    }, 850);
+
+    return () => clearInterval(interval);
+  }, [ecoStatus, ecoGrowRate, ecoBirthRate, ecoWolfHunt]);
+
+  // Helper to evaluate logic circuit outputs dynamically
+  const evaluateCircuit = (sa: boolean, sb: boolean, sc: boolean, g1: 'AND' | 'OR' | 'XOR', invC: boolean, g2: 'AND' | 'OR' | 'XOR') => {
+    // Stage 1: Gate 1 combines Switch A and Switch B
+    let valG1 = false;
+    if (g1 === 'AND') valG1 = sa && sb;
+    else if (g1 === 'OR') valG1 = sa || sb;
+    else if (g1 === 'XOR') valG1 = sa !== sb;
+
+    // Stage 2: C passes through inverter (or direct)
+    const valC = invC ? !sc : sc;
+
+    // Stage 3: Gate 2 combines G1 output and inverter output
+    let finalVal = false;
+    if (g2 === 'AND') finalVal = valG1 && valC;
+    else if (g2 === 'OR') finalVal = valG1 || valC;
+    else if (g2 === 'XOR') finalVal = valG1 !== valC;
+
+    return {
+      gate1: valG1,
+      inverter: valC,
+      output: finalVal
+    };
+  };
+
+  // Check if current Gates configuration yields the correct Truth Table outputs for all 4 profiles
+  const checkCircuitSuccess = () => {
+    const profile1 = evaluateCircuit(true, true, false, logicGate1, logicInvertC, logicGate2);   // target: true
+    const profile2 = evaluateCircuit(true, false, false, logicGate1, logicInvertC, logicGate2);  // target: false
+    const profile3 = evaluateCircuit(false, true, true, logicGate1, logicInvertC, logicGate2);   // target: false
+    const profile4 = evaluateCircuit(true, true, true, logicGate1, logicInvertC, logicGate2);    // target: false
+
+    return (
+      profile1.output === true &&
+      profile2.output === false &&
+      profile3.output === false &&
+      profile4.output === false
+    );
+  };
 
   const handleStartLesson = (lesson: Lesson) => {
     setSelectedLesson(lesson);
@@ -863,7 +1051,7 @@ export default function StudentPortal({
                       : 'border-transparent text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles className="h-4 w-4 text-amber-500" />
                   Cognitive Brainteasers
                 </button>
                 <button
@@ -875,8 +1063,8 @@ export default function StudentPortal({
                       : 'border-transparent text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  <Atom className="h-4 w-4" />
-                  Chemistry Neutralization Sim 🧪
+                  <Atom className="h-4 w-4 text-emerald-500" />
+                  Chemistry neutralization Sim 🧪
                 </button>
                 <button
                   type="button"
@@ -887,8 +1075,32 @@ export default function StudentPortal({
                       : 'border-transparent text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  <Compass className="h-4 w-4" />
+                  <Compass className="h-4 w-4 text-indigo-500" />
                   Planetary Gravity Orbit Flight 🌌
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChallengeSubTab('logic')}
+                  className={`pb-3 font-semibold text-xs transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
+                    challengeSubTab === 'logic' 
+                      ? 'border-[#3B82F6] text-[#3B82F6] font-bold' 
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <Zap className="h-4 w-4 text-[#F59E0B]" />
+                  CyberLogic Circuits Lab 🔌
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChallengeSubTab('ecosystem')}
+                  className={`pb-3 font-semibold text-xs transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
+                    challengeSubTab === 'ecosystem' 
+                      ? 'border-[#3B82F6] text-[#3B82F6] font-bold' 
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <Smile className="h-4 w-4 text-[#10B981]" />
+                  Ecosystem Trophic Balance 🌲
                 </button>
               </div>
 
@@ -1664,6 +1876,701 @@ export default function StudentPortal({
                       ))}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* CyberLogic Circuits Lab Tab */}
+              {challengeSubTab === 'logic' && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" id="cyber_circuit_logic_module">
+                  
+                  {/* Left Column: Interactive Schematic Canvas and Controls */}
+                  <div className="lg:col-span-2 bg-white border border-slate-150 rounded-xl p-6 shadow-sm space-y-6">
+                    <div>
+                      <span className="text-3xs uppercase tracking-widest font-extrabold text-blue-600 bg-blue-50 px-2.5 py-1 rounded">Digital Electronics Sandpit</span>
+                      <h4 className="text-base font-extrabold text-slate-800 mt-2">CyberLogic Gate Engineering & Circuit Builder</h4>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Configure logic gates and signal paths so the output matches the required system specs. Turn on the gold thrust ignition bulb!
+                      </p>
+                    </div>
+
+                    {/* Circuit Schematic Area */}
+                    <div className="bg-slate-950 border border-slate-900 rounded-xl p-6 relative overflow-hidden" id="logic_circuits_dashboard">
+                      <div className="absolute inset-0 opacity-5 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:14px_24px]" />
+                      
+                      <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 py-6 font-mono">
+                        
+                        {/* 1. Switches Area */}
+                        <div className="flex flex-col gap-6 shrink-0 bg-slate-900/50 p-4 rounded-lg border border-slate-800">
+                          <div className="text-2xs uppercase tracking-widest font-bold text-slate-500 mb-1 border-b border-slate-800 pb-1 text-center">Switches</div>
+                          
+                          {/* SWITCH A */}
+                          <div className="flex items-center justify-between gap-4">
+                            <span className="text-xs text-sky-400 font-bold">In A:</span>
+                            <button
+                              type="button"
+                              onClick={() => setLogicSwitchA(!logicSwitchA)}
+                              className={`px-3 py-1.5 rounded-md text-xs font-bold font-mono transition-all cursor-pointer ${
+                                logicSwitchA 
+                                  ? 'bg-sky-500 text-white shadow-[0_0_12px_rgba(56,189,248,0.4)]' 
+                                  : 'bg-slate-800 text-slate-400'
+                              }`}
+                            >
+                              {logicSwitchA ? 'HIGH (1)' : 'LOW (0)'}
+                            </button>
+                          </div>
+
+                          {/* SWITCH B */}
+                          <div className="flex items-center justify-between gap-4">
+                            <span className="text-xs text-sky-400 font-bold">In B:</span>
+                            <button
+                              type="button"
+                              onClick={() => setLogicSwitchB(!logicSwitchB)}
+                              className={`px-3 py-1.5 rounded-md text-xs font-bold font-mono transition-all cursor-pointer ${
+                                logicSwitchB 
+                                  ? 'bg-sky-500 text-white shadow-[0_0_12px_rgba(56,189,248,0.4)]' 
+                                  : 'bg-slate-800 text-slate-400'
+                              }`}
+                            >
+                              {logicSwitchB ? 'HIGH (1)' : 'LOW (0)'}
+                            </button>
+                          </div>
+
+                          {/* SWITCH C */}
+                          <div className="flex items-center justify-between gap-4">
+                            <span className="text-xs text-indigo-400 font-bold">In C:</span>
+                            <button
+                              type="button"
+                              onClick={() => setLogicSwitchC(!logicSwitchC)}
+                              className={`px-3 py-1.5 rounded-md text-xs font-bold font-mono transition-all cursor-pointer ${
+                                logicSwitchC 
+                                  ? 'bg-indigo-500 text-white shadow-[0_0_12px_rgba(99,102,241,0.4)]' 
+                                  : 'bg-slate-800 text-slate-400'
+                              }`}
+                            >
+                              {logicSwitchC ? 'HIGH (1)' : 'LOW (0)'}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Middle Wires & Gate 1 */}
+                        <div className="flex flex-col items-center gap-6">
+                          
+                          {/* Gate 1 Box */}
+                          <div className="bg-slate-900 border border-slate-700 p-4 rounded-lg space-y-3 w-48 shadow-lg">
+                            <div className="flex justify-between items-center text-4xs uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-1">
+                              <span>Gate 1</span>
+                              <span className="text-sky-400 font-bold">Combines A & B</span>
+                            </div>
+                            <div className="text-3xs text-center text-slate-500">Live Input states: A({logicSwitchA?'1':'0'}) B({logicSwitchB?'1':'0'})</div>
+                            <div className="grid grid-cols-3 gap-1">
+                              {(['AND', 'OR', 'XOR'] as const).map(g => (
+                                <button
+                                  key={g}
+                                  type="button"
+                                  onClick={() => setLogicGate1(g)}
+                                  className={`py-1 text-2xs font-extrabold rounded cursor-pointer transition-colors ${
+                                    logicGate1 === g
+                                      ? 'bg-blue-600 text-white font-black' 
+                                      : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                                  }`}
+                                >
+                                  {g}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="text-2xs text-center py-1 bg-slate-950/60 rounded text-slate-300 font-bold">
+                              Output: <span className="text-sky-400">{evaluateCircuit(logicSwitchA, logicSwitchB, logicSwitchC, logicGate1, logicInvertC, logicGate2).gate1 ? 'HIGH (1)' : 'LOW (0)'}</span>
+                            </div>
+                          </div>
+
+                          {/* Inverter NOT C control node */}
+                          <div className="bg-slate-900 border border-slate-700 p-3 rounded-lg space-y-2 w-48 shadow-lg flex flex-col justify-center">
+                            <div className="flex justify-between items-center text-4xs uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-1">
+                              <span>Signal Inverter</span>
+                              <span className="text-indigo-400 font-bold">Modify C</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setLogicInvertC(!logicInvertC)}
+                              className={`py-1.5 px-3 rounded text-3xs font-extrabold tracking-wider uppercase cursor-pointer transition-colors text-center ${
+                                logicInvertC 
+                                  ? 'bg-rose-500 text-white shadow-md' 
+                                  : 'bg-slate-800 text-slate-400'
+                              }`}
+                            >
+                              {logicInvertC ? 'Inverter ON (NOT C)' : 'Inverter OFF (Pass C)'}
+                            </button>
+                            <div className="text-4xs text-slate-500 text-center">
+                              Resulting Signal: <span className="text-rose-400 font-bold">{evaluateCircuit(logicSwitchA, logicSwitchB, logicSwitchC, logicGate1, logicInvertC, logicGate2).inverter ? '1' : '0'}</span>
+                            </div>
+                          </div>
+
+                        </div>
+
+                        {/* Gate 2 & Ignition Output Spark Bulb */}
+                        <div className="flex flex-col items-center gap-6">
+                          
+                          {/* Gate 2 Box */}
+                          <div className="bg-slate-900 border border-slate-700 p-4 rounded-lg space-y-3 w-48 shadow-lg">
+                            <div className="flex justify-between items-center text-4xs uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-1">
+                              <span>Gate 2 (Final)</span>
+                              <span className="text-amber-400 font-bold">Combine G1 & C-out</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1">
+                              {(['AND', 'OR', 'XOR'] as const).map(g => (
+                                <button
+                                  key={g}
+                                  type="button"
+                                  onClick={() => setLogicGate2(g)}
+                                  className={`py-1 text-2xs font-extrabold rounded cursor-pointer transition-colors ${
+                                    logicGate2 === g
+                                      ? 'bg-amber-500 text-neutral-950 font-black' 
+                                      : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                                  }`}
+                                >
+                                  {g}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="text-2xs text-center py-1 bg-slate-950/60 rounded text-slate-300 font-bold">
+                              Output: <span className="text-amber-400">{evaluateCircuit(logicSwitchA, logicSwitchB, logicSwitchC, logicGate1, logicInvertC, logicGate2).output ? 'HIGH (1)' : 'LOW (0)'}</span>
+                            </div>
+                          </div>
+
+                          {/* Giant Glowing Bulb Indicator */}
+                          {(() => {
+                            const isBulbLit = evaluateCircuit(logicSwitchA, logicSwitchB, logicSwitchC, logicGate1, logicInvertC, logicGate2).output;
+                            return (
+                              <div className="flex flex-col items-center space-y-1">
+                                <div className={`h-16 w-16 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
+                                  isBulbLit 
+                                    ? 'bg-amber-400 border-amber-300 shadow-[0_0_30px_#F59E0B] text-neutral-900 scale-105' 
+                                    : 'bg-slate-900 border-slate-800 text-slate-600'
+                                }`}>
+                                  <Zap className={`h-8 w-8 ${isBulbLit ? 'animate-bounce text-amber-950' : 'text-slate-700'}`} />
+                                </div>
+                                <span className={`text-3xs font-bold tracking-widest uppercase ${isBulbLit ? 'text-amber-400' : 'text-slate-500'}`}>
+                                  {isBulbLit ? 'Engine Ignition Active!' : 'Bulb Power Low'}
+                                </span>
+                              </div>
+                            );
+                          })()}
+
+                        </div>
+
+                      </div>
+                    </div>
+
+                    {/* Condition Action Bar */}
+                    <div className="flex justify-between items-center bg-sky-50/50 p-4 border border-sky-150 rounded-xl">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-bold text-slate-800">Interactive Circuit Task</div>
+                        <p className="text-4xs text-slate-500">Configure Gate 1, Signal C Inverter, and Gate 2 to match all 4 custom safety profiles in the truth table below!</p>
+                      </div>
+                      <div>
+                        {activeStudent.completedChallenges?.includes('cyber_circuit_logic') ? (
+                          <div className="py-2 px-5 bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-extrabold rounded-lg flex items-center gap-1.5 shadow-sm font-bold">
+                            <Check className="h-4 w-4" /> Logic Circuits Trophy Earned!
+                          </div>
+                        ) : checkCircuitSuccess() ? (
+                          <button
+                            type="button"
+                            onClick={() => onCompleteChallenge('cyber_circuit_logic', 150, 'Science Experiment: CyberLogic Circuit Challenge')}
+                            className="py-2.5 px-6 font-extrabold cursor-pointer text-xs rounded-lg text-white bg-[#10B981] hover:bg-emerald-600 transition-all flex items-center gap-1 shadow-md hover:shadow-lg hover:-translate-y-0.5"
+                          >
+                            Claim Logic Reward +150 XP!
+                          </button>
+                        ) : (
+                          <div className="py-2.5 px-4 bg-slate-100 border border-slate-200 text-slate-400 text-2xs font-bold rounded-lg leading-relaxed">
+                            ⚠️ Solve Truth Table to Harvest Rewards
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* Right Column: Interactive Solution Truth Table Checker */}
+                  <div className="bg-white border border-slate-150 rounded-xl p-5 shadow-sm flex flex-col space-y-4">
+                    <div className="border-b border-slate-200 pb-3 flex justify-between items-center">
+                      <h4 className="text-xs font-extrabold uppercase text-slate-700 tracking-tight flex items-center gap-1.5">
+                        <BookOpenCheck className="h-4 w-4 text-blue-500" /> Circuit Validation specs
+                      </h4>
+                    </div>
+
+                    <p className="text-3xs text-slate-500 leading-normal">
+                      The space engine requires safety protection. The output must turn HIGH (1) in Case 1, but must stay LOW (0) in all other cases.
+                    </p>
+
+                    <div className="space-y-3 font-mono">
+                      
+                      {/* Case Row 1 */}
+                      {(() => {
+                        const outLive = evaluateCircuit(true, true, false, logicGate1, logicInvertC, logicGate2).output;
+                        const isOk = outLive === true;
+                        return (
+                          <div className={`p-2.5 rounded-lg border text-4xs leading-relaxed space-y-1.5 ${isOk ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/50 border-rose-200'}`}>
+                            <div className="flex justify-between font-bold">
+                              <span>CASE 1 (Normal Operations)</span>
+                              <span className={isOk ? 'text-emerald-700' : 'text-rose-700'}>{isOk ? 'MATCHED' : 'FAIL'}</span>
+                            </div>
+                            <div className="text-slate-500 grid grid-cols-2 gap-1 text-3xs pt-1 font-semibold leading-tight border-t border-slate-100 mt-1">
+                              <div>Inputs: <span className="font-bold text-slate-700">A=1 B=1 C=0</span></div>
+                              <div className="text-right">Target Output: <span className="font-bold text-emerald-600">HIGH (1)</span></div>
+                              <div>Live Circuit Signal: <span className={`font-bold ${outLive ? 'text-emerald-600' : 'text-rose-600'}`}>{outLive ? 'HIGH' : 'LOW'}</span></div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* Case Row 2 */}
+                      {(() => {
+                        const outLive = evaluateCircuit(true, false, false, logicGate1, logicInvertC, logicGate2).output;
+                        const isOk = outLive === false;
+                        return (
+                          <div className={`p-2.5 rounded-lg border text-4xs leading-relaxed space-y-1.5 ${isOk ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/50 border-rose-200'}`}>
+                            <div className="flex justify-between font-bold">
+                              <span>CASE 2 (Incomplete Action)</span>
+                              <span className={isOk ? 'text-emerald-700' : 'text-rose-700'}>{isOk ? 'MATCHED' : 'FAIL'}</span>
+                            </div>
+                            <div className="text-slate-500 grid grid-cols-2 gap-1 text-3xs pt-1 font-semibold leading-tight border-t border-slate-100 mt-1">
+                              <div>Inputs: <span className="font-bold text-slate-700">A=1 B=0 C=0</span></div>
+                              <div className="text-right">Target Output: <span className="font-bold text-slate-600">LOW (0)</span></div>
+                              <div>Live Circuit Signal: <span className={`font-bold ${outLive ? 'text-rose-600' : 'text-emerald-600'}`}>{outLive ? 'HIGH' : 'LOW'}</span></div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* Case Row 3 */}
+                      {(() => {
+                        const outLive = evaluateCircuit(false, true, true, logicGate1, logicInvertC, logicGate2).output;
+                        const isOk = outLive === false;
+                        return (
+                          <div className={`p-2.5 rounded-lg border text-4xs leading-relaxed space-y-1.5 ${isOk ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/50 border-rose-200'}`}>
+                            <div className="flex justify-between font-bold">
+                              <span>CASE 3 (Single Input Hazard)</span>
+                              <span className={isOk ? 'text-emerald-700' : 'text-rose-700'}>{isOk ? 'MATCHED' : 'FAIL'}</span>
+                            </div>
+                            <div className="text-slate-500 grid grid-cols-2 gap-1 text-3xs pt-1 font-semibold leading-tight border-t border-slate-100 mt-1">
+                              <div>Inputs: <span className="font-bold text-slate-700">A=0 B=1 C=1</span></div>
+                              <div className="text-right">Target Output: <span className="font-bold text-slate-600">LOW (0)</span></div>
+                              <div>Live Circuit Signal: <span className={`font-bold ${outLive ? 'text-rose-600' : 'text-emerald-600'}`}>{outLive ? 'HIGH' : 'LOW'}</span></div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* Case Row 4 */}
+                      {(() => {
+                        const outLive = evaluateCircuit(true, true, true, logicGate1, logicInvertC, logicGate2).output;
+                        const isOk = outLive === false;
+                        return (
+                          <div className={`p-2.5 rounded-lg border text-4xs leading-relaxed space-y-1.5 ${isOk ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/50 border-rose-200'}`}>
+                            <div className="flex justify-between font-bold">
+                              <span>CASE 4 (Overload Emergency)</span>
+                              <span className={isOk ? 'text-emerald-700' : 'text-rose-700'}>{isOk ? 'MATCHED' : 'FAIL'}</span>
+                            </div>
+                            <div className="text-slate-500 grid grid-cols-2 gap-1 text-3xs pt-1 font-semibold leading-tight border-t border-slate-100 mt-1">
+                              <div>Inputs: <span className="font-bold text-slate-700">A=1 B=1 C=1</span></div>
+                              <div className="text-right">Target Output: <span className="font-bold text-slate-600">LOW (0)</span></div>
+                              <div>Live Circuit Signal: <span className={`font-bold ${outLive ? 'text-rose-600' : 'text-emerald-600'}`}>{outLive ? 'HIGH' : 'LOW'}</span></div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                    </div>
+                  </div>
+
+                </div>
+              )}
+
+              {/* Ecosystem Trophic Balance Sandbox Tab */}
+              {challengeSubTab === 'ecosystem' && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" id="ecosystem_sandbox_module">
+                  
+                  {/* Left Column: Parameter Sliders and Controls */}
+                  <div className="lg:col-span-1 bg-white border border-slate-150 rounded-xl p-5 shadow-sm space-y-5">
+                    <div>
+                      <span className="text-3xs uppercase tracking-widest font-extrabold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded">Ecological Trophic Model</span>
+                      <h4 className="text-base font-extrabold text-slate-800 mt-2">Biome Balance Sandbox</h4>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Find stable coefficients to maintain the food chain for 12 complete years.
+                      </p>
+                    </div>
+
+                    {/* Trophic Initial Setup controls */}
+                    <div className="space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-150">
+                      <div className="text-xs font-bold text-slate-700 border-b border-slate-200 pb-1.5 flex items-center gap-1">
+                        🌿 Population Initial Setup
+                      </div>
+
+                      {/* Vegetation Grass slider */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between items-center text-2xs">
+                          <span className="font-bold text-emerald-700">Initial Grass (Producers)</span>
+                          <span className="font-mono text-slate-600 font-bold">{ecoInitialGrass} Biomass</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="40"
+                          max="220"
+                          step="10"
+                          disabled={ecoStatus === 'running'}
+                          value={ecoInitialGrass}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value);
+                            setEcoInitialGrass(val);
+                            setEcoGrass(val);
+                          }}
+                          className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+                        />
+                      </div>
+
+                      {/* Rabbits slider */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between items-center text-2xs">
+                          <span className="font-bold text-amber-500 font-sans">Initial Rabbits (Herbivores)</span>
+                          <span className="font-mono text-slate-600 font-bold">{ecoInitialRabbits} bunnies</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="15"
+                          max="80"
+                          step="5"
+                          disabled={ecoStatus === 'running'}
+                          value={ecoInitialRabbits}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value);
+                            setEcoInitialRabbits(val);
+                            setEcoRabbits(val);
+                          }}
+                          className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                        />
+                      </div>
+
+                      {/* Wolves Slider */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between items-center text-2xs">
+                          <span className="font-bold text-rose-700">Initial Wolves (Carnivores)</span>
+                          <span className="font-mono text-slate-600 font-bold">{ecoInitialWolves} predators</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="3"
+                          max="20"
+                          step="1"
+                          disabled={ecoStatus === 'running'}
+                          value={ecoInitialWolves}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value);
+                            setEcoInitialWolves(val);
+                            setEcoWolves(val);
+                          }}
+                          className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Ecology growth rates selection */}
+                    <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-150">
+                      <div className="text-xs font-bold text-slate-700 border-b border-slate-200 pb-1.5 font-sans">
+                        ⚙️ Biosphere Rates & Constants
+                      </div>
+
+                      {/* Growth speed factor */}
+                      <div className="space-y-1">
+                        <span className="text-3xs font-extrabold uppercase text-slate-500 block">Rainfall / Grass Growth Rate:</span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {(['low', 'medium', 'high'] as const).map(rate => (
+                            <button
+                              key={rate}
+                              disabled={ecoStatus === 'running'}
+                              onClick={() => setEcoGrowRate(rate)}
+                              type="button"
+                              className={`py-1 text-2xs uppercase tracking-wider font-bold rounded cursor-pointer ${
+                                ecoGrowRate === rate 
+                                  ? 'bg-emerald-600 text-white shadow-sm' 
+                                  : 'bg-white border border-slate-200 text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              {rate}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Rabbit birth factor */}
+                      <div className="space-y-1">
+                        <span className="text-3xs font-extrabold uppercase text-slate-500 block">Rabbit Birth Intensity:</span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {(['low', 'medium', 'high'] as const).map(rate => (
+                            <button
+                              key={rate}
+                              disabled={ecoStatus === 'running'}
+                              onClick={() => setEcoBirthRate(rate)}
+                              type="button"
+                              className={`py-1 text-2xs uppercase tracking-wider font-bold rounded cursor-pointer ${
+                                ecoBirthRate === rate 
+                                  ? 'bg-amber-500 text-white shadow-sm' 
+                                  : 'bg-white border border-slate-200 text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              {rate}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Wolf Hunting factor */}
+                      <div className="space-y-1">
+                        <span className="text-3xs font-extrabold uppercase text-slate-500 block">Wolf Hunt Rate:</span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {(['low', 'medium', 'high'] as const).map(rate => (
+                            <button
+                              key={rate}
+                              disabled={ecoStatus === 'running'}
+                              onClick={() => setEcoWolfHunt(rate)}
+                              type="button"
+                              className={`py-1 text-2xs uppercase tracking-wider font-bold rounded cursor-pointer ${
+                                ecoWolfHunt === rate 
+                                  ? 'bg-rose-600 text-white shadow-sm' 
+                                  : 'bg-white border border-slate-200 text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              {rate}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Simulation action trigger buttons */}
+                    <div className="pt-2">
+                      {ecoStatus === 'running' ? (
+                        <div className="w-full py-3 bg-amber-500/10 border border-amber-500/20 text-amber-700 text-center rounded-xl flex items-center justify-center gap-2 font-mono font-bold text-xs animate-pulse">
+                          <RefreshCw className="h-4 w-4 animate-spin" /> Simulations cycles running...
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // Seed simulation to default initially
+                            setEcoGrass(ecoInitialGrass);
+                            setEcoRabbits(ecoInitialRabbits);
+                            setEcoWolves(ecoInitialWolves);
+                            setEcoCurrentYear(0);
+                            setEcoHistoryData([{ year: 0, grass: ecoInitialGrass, rabbits: ecoInitialRabbits, wolves: ecoInitialWolves }]);
+                            setEcoLogs([`🚀 BIOME SIMULATION INITIALIZED: Starting calculations. Target output stable window: Grass(25-260), Rabbits(8-110), Wolves(2-25)`]);
+                            setEcoStatus('running');
+                          }}
+                          className="w-full bg-[#10B981] hover:bg-emerald-600 text-white py-3 px-4 font-extrabold rounded-xl text-xs cursor-pointer flex items-center justify-center gap-2 transition-all shadow-md active:scale-95"
+                        >
+                          <Terminal className="h-4 w-4" /> Start Ecological Simulation
+                        </button>
+                      )}
+                    </div>
+
+                  </div>
+
+                  {/* Center Column: Live Population Graphs and Real-Time Dashboard */}
+                  <div className="lg:col-span-2 space-y-6">
+                    
+                    {/* Visual instrumentation gauges */}
+                    <div className="grid grid-cols-3 gap-4">
+                      
+                      {/* Grass Gauge */}
+                      <div className="bg-white border border-slate-150 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                          <div className="text-3xs uppercase tracking-wider text-slate-400 font-extrabold">🌿 Grass Biomass</div>
+                          <div className="text-lg font-black font-mono text-emerald-600 mt-1">{ecoGrass.toFixed(1)}</div>
+                        </div>
+                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-3">
+                          <div className="bg-emerald-500 h-full transition-all duration-300" style={{ width: `${Math.min(100, (ecoGrass / 300) * 100)}%` }} />
+                        </div>
+                        <div className="text-4xs text-slate-400 mt-1 font-mono">Stable Band: 25 - 260</div>
+                      </div>
+
+                      {/* Rabbit Gauge */}
+                      <div className="bg-white border border-slate-150 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                          <div className="text-3xs uppercase tracking-wider text-slate-400 font-extrabold">🐇 Rabbits Pop</div>
+                          <div className="text-lg font-black font-mono text-amber-500 mt-1">{ecoRabbits}</div>
+                        </div>
+                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-3">
+                          <div className="bg-amber-400 h-full transition-all duration-300" style={{ width: `${Math.min(100, (ecoRabbits / 120) * 100)}%` }} />
+                        </div>
+                        <div className="text-4xs text-slate-400 mt-1 font-mono">Stable Band: 8 - 110</div>
+                      </div>
+
+                      {/* Wolf Gauge */}
+                      <div className="bg-white border border-slate-150 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                          <div className="text-3xs uppercase tracking-wider text-slate-400 font-extrabold">🐺 Predator Wolves</div>
+                          <div className="text-lg font-black font-mono text-rose-600 mt-1">{ecoWolves}</div>
+                        </div>
+                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-3">
+                          <div className="bg-rose-500 h-full transition-all duration-300" style={{ width: `${Math.min(100, (ecoWolves / 30) * 100)}%` }} />
+                        </div>
+                        <div className="text-4xs text-slate-400 mt-1 font-mono">Stable Band: 2 - 25</div>
+                      </div>
+
+                    </div>
+
+                    {/* Chart Playground Section utilizing full responsiveness and CSS mapping */}
+                    <div className="bg-slate-950 border border-slate-100/10 rounded-2xl p-5 relative">
+                      <div className="flex justify-between items-center mb-3">
+                        <div className="font-mono text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1">
+                          <TrendingUp className="h-4 w-4 text-emerald-500" /> Biome Population Curves over Time
+                        </div>
+                        <div className="font-mono text-2xs font-extrabold bg-slate-900 text-sky-450 border border-slate-800 px-3 py-1 rounded">
+                          SIMULATION ROUND: Year {ecoCurrentYear} / 12
+                        </div>
+                      </div>
+
+                      {/* SVG line plotter charting populations dynamically */}
+                      <div className="h-64 w-full bg-slate-950 border border-slate-900 rounded-xl p-2 relative flex items-center justify-center">
+                        {ecoHistoryData.length <= 1 ? (
+                          <div className="text-center font-mono text-3xs text-slate-500 uppercase tracking-wider p-6">
+                            🌐 Standing by... Initialize and launch simulator configuration parameters on left console to view visual feedback.
+                          </div>
+                        ) : (
+                          <svg className="w-full h-full text-slate-800" viewBox="0 0 500 200">
+                            {/* Gridlines */}
+                            <line x1="0" y1="20" x2="500" y2="20" stroke="#1e293b" strokeDasharray="3,3" />
+                            <line x1="0" y1="80" x2="500" y2="80" stroke="#1e293b" strokeDasharray="3,3" />
+                            <line x1="0" y1="140" x2="500" y2="140" stroke="#1e293b" strokeDasharray="3,3" />
+                            <line x1="0" y1="180" x2="500" y2="180" stroke="#1e293b" strokeDasharray="3,3" />
+
+                            {/* Population plots */}
+                            {(() => {
+                              const pointsStrGrass = ecoHistoryData.map((pt, idx) => {
+                                const px = (pt.year / 12) * 500;
+                                // Grass scales from 0 to 300 => graph height 180 (leaving 20px padding)
+                                const py = 190 - (pt.grass / 300) * 170;
+                                return `${px},${py}`;
+                              }).join(' ');
+
+                              const pointsStrRabbits = ecoHistoryData.map((pt, idx) => {
+                                const px = (pt.year / 12) * 500;
+                                // Rabbits scale from 0 to 120
+                                const py = 190 - (pt.rabbits / 120) * 170;
+                                return `${px},${py}`;
+                              }).join(' ');
+
+                              const pointsStrWolves = ecoHistoryData.map((pt, idx) => {
+                                const px = (pt.year / 12) * 500;
+                                // Wolves scale 0 to 30
+                                const py = 190 - (pt.wolves / 30) * 170;
+                                return `${px},${py}`;
+                              }).join(' ');
+
+                              return (
+                                <>
+                                  {/* Grass Line */}
+                                  <polyline
+                                    fill="none"
+                                    stroke="#10b981"
+                                    strokeWidth="3.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    points={pointsStrGrass}
+                                    className="transition-all duration-350"
+                                  />
+                                  {/* Rabbits Line */}
+                                  <polyline
+                                    fill="none"
+                                    stroke="#f59e0b"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    points={pointsStrRabbits}
+                                    className="transition-all duration-350"
+                                  />
+                                  {/* Wolves Line */}
+                                  <polyline
+                                    fill="none"
+                                    stroke="#ec4899"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    points={pointsStrWolves}
+                                    className="transition-all duration-350"
+                                  />
+                                </>
+                              );
+                            })()}
+                          </svg>
+                        )}
+                        
+                        {/* Legend Overlay bottom */}
+                        {ecoHistoryData.length > 1 && (
+                          <div className="absolute bottom-2 left-2 bg-slate-900/95 border border-slate-800 py-1.5 px-3 rounded-md flex gap-4 text-4xs font-mono font-bold select-none">
+                            <span className="text-[#10b981] flex items-center gap-1 animate-pulse font-sans">● Producers (Grass)</span>
+                            <span className="text-[#f59e0b] flex items-center gap-1 font-sans">● Primary Consumers (Rabbits)</span>
+                            <span className="text-[#ec4899] flex items-center gap-1 font-sans">● Apex Predators (Wolves)</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Claim bottom action bar */}
+                    <div className="flex justify-between items-center bg-emerald-50/40 p-4 border border-emerald-150 rounded-xl">
+                      <div className="space-y-0.5 font-sans">
+                        <div className="text-xs font-bold text-slate-800">Telemetry Simulation Logs</div>
+                        <p className="text-2xs text-slate-505">Solve ecological variables to balance the biome trophic levels.</p>
+                      </div>
+                      <div>
+                        {activeStudent.completedChallenges?.includes('ecosystem_balance_stable') ? (
+                          <div className="py-2.5 px-5 bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-extrabold rounded-lg flex items-center gap-1.5 shadow-sm font-bold">
+                            <Check className="h-4 w-4" /> Eco trophy Claimed successfully!
+                          </div>
+                        ) : ecoStatus === 'success' ? (
+                          <button
+                            type="button"
+                            onClick={() => onCompleteChallenge('ecosystem_balance_stable', 180, 'Science Experiment: Ecosystem Trophic Balance Sandbox')}
+                            className="py-2.5 px-6 font-extrabold cursor-pointer text-xs rounded-lg text-white bg-[#10B981] hover:bg-emerald-600 transition-all flex items-center gap-1 shadow-md hover:shadow-lg hover:-translate-y-0.5 animate-bounce"
+                          >
+                            Claim Eco Reward +180 XP!
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEcoStatus('idle');
+                              setEcoGrass(ecoInitialGrass);
+                              setEcoRabbits(ecoInitialRabbits);
+                              setEcoWolves(ecoInitialWolves);
+                              setEcoCurrentYear(0);
+                              setEcoHistoryData([]);
+                              setEcoLogs(['Ecosystem cleared and recalibrated. Adjust parameters and try again!']);
+                            }}
+                            className="py-2.5 px-5 font-bold cursor-pointer text-xs rounded-lg border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 transition-all flex items-center gap-1"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> Clear / Reset Sim
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Simulation output debug stream logs */}
+                    <div className="bg-slate-950 border border-slate-900 rounded-xl p-5 shadow-inner flex flex-col space-y-3 h-48 overflow-hidden relative">
+                      <div className="border-b border-slate-900 pb-2 flex justify-between items-center text-4xs font-mono font-extrabold text-slate-400">
+                        <span>ECOSYSTEM REAL-TIME STREAM LOGS</span>
+                        <span className="text-emerald-500 uppercase">{ecoStatus}</span>
+                      </div>
+                      <div className="flex-1 overflow-y-auto max-h-36 pr-1 font-mono text-3xs leading-relaxed space-y-1.5 scrollbar-thin scrollbar-thumb-slate-800">
+                        {ecoLogs.map((logMsg, idx) => (
+                          <div key={idx} className="p-1.5 bg-slate-900 border border-slate-850 rounded text-sky-200 leading-snug">
+                            {logMsg}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                  </div>
+
                 </div>
               )}
 
